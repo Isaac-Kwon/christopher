@@ -1,0 +1,74 @@
+# 작동 원리 페이지(web/)를 빌드해 GitHub Pages에 올린다.
+# PR에서는 빌드와 시험만 하고, main에 들어온 것만 배포한다.
+# 저장소 Settings > Pages의 Source가 "GitHub Actions"여야 한다.
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'web/**'
+      - 'crates/christopher-core/**'
+      - 'crates/christopher-web/**'
+      - 'data/wirings/**'
+      - 'data/language/**'
+      - 'report/data/stop_statistics.csv'
+      - 'report/figures/generated/drum_I_top.png'
+      - 'report/figures/generated/cad_iso.png'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/pages.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust 준비
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: 봄베 모델 시험
+        run: cargo test --locked -p christopher-web
+
+      - name: 페이지 빌드
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: web/dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
