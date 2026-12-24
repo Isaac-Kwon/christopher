@@ -72,6 +72,21 @@ M4 전체 탐색(로터 순서 1,344개, 약 6.1억 위치)의 예:
 cargo run --release -p christopher-core --example full_search m4
 ```
 
+## 작동 원리 페이지
+
+봄베의 작동 원리를 브라우저에서 직접 돌려 보는 페이지다. 계산은 `christopher-core`를 WebAssembly로 빌드한 것이 한다. main에 들어가면 GitHub Actions(`.github/workflows/pages.yml`)가 빌드해 <https://isaac-kwon.github.io/christopher/>에 올린다.
+
+로컬에서 보려면 Node 22 이상이 필요하다.
+
+```bash
+rustup target add wasm32-unknown-unknown
+cd web
+npm ci
+npm run dev
+```
+
+페이지의 원본은 `web/`, 브라우저용 접속층은 `crates/christopher-web/`이다.
+
 ## 문서
 
 - [docs/PLAN.md](docs/PLAN.md) — 목표, 아키텍처, 로드맵, 디렉토리 구조

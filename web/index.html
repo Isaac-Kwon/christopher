@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>봄베는 어떻게 에니그마를 풀었나 · Project Christopher</title>
+<meta name="description" content="튜링-웰치먼 봄베의 작동 원리를 브라우저에서 직접 돌려 보는 페이지. 크립에서 메뉴, 전류의 확산, 정지, 체킹까지.">
+<meta name="theme-color" content="#dbe4d8">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#top">Project Christopher</a>
+  <nav aria-label="이 페이지의 내용">
+    <a href="#enigma-section">에니그마</a>
+    <a href="#crib-section">크립</a>
+    <a href="#menu-section">메뉴</a>
+    <a href="#spread-section">전류</a>
+    <a href="#run-section">구동</a>
+    <a href="#machines-section">세 기계</a>
+    <a href="#more-section">자료</a>
+  </nav>
+</header>
+
+<main id="top">
+<p id="load-error" class="load-error" hidden>봄베를 불러오지 못했습니다. 설명은 그대로 읽을 수 있습니다. 직접 돌려 보려면 새로고침하거나 WebAssembly를 지원하는 브라우저로 열어 주세요.</p>
+
+<section class="hero">
+  <div class="hero-text">
+    <h1>봄베는 어떻게 에니그마를 풀었나</h1>
+    <p class="lead">봄베는 1940년 영국 블레츨리 파크에서 돌기 시작한 전기기계식 해독기입니다. 에니그마의 로터 위치를 하나씩 넘기면서, 그 위치가 틀렸다는 증거를 전류로 찾습니다.</p>
+    <p>검은 판의 격자는 봄베 안의 전선 676가닥입니다. 위치가 틀리면 흰 테두리를 두른 줄의 불이 모두 켜지고, 봄베는 지나갑니다. 꺼진 칸이 남으면 봄베가 멈춥니다. 그 칸이 열쇠의 한 조각입니다.</p>
+    <p>이 페이지의 장치는 모두 실제로 계산합니다. 프로젝트의 봄베 모델을 브라우저에서 그대로 돌립니다.</p>
+  </div>
+  <figure class="hero-machine board">
+    <canvas id="hero-grid" role="img" aria-label="봄베의 전선 676가닥. 정답 위치에서 E 줄의 v 칸만 꺼진 채 멈춘다."></canvas>
+    <figcaption>
+      <output id="hero-position" class="letters">DTD</output>
+      <span id="hero-note"></span>
+      <button type="button" id="hero-again">다시 돌리기</button>
+    </figcaption>
+  </figure>
+</section>
+
+<section id="enigma-section">
+  <div class="prose">
+    <h2>에니그마: 누를 때마다 바뀌는 치환</h2>
+    <p>에니그마의 자판을 누르면 전류가 플러그보드와 로터 세 개를 지나 반사판에서 되돌아오고, 다른 길로 로터를 거슬러 나와 램프 하나를 켭니다. 글자를 누를 때마다 로터가 돌기 때문에 같은 글자를 눌러도 매번 다른 글자가 나옵니다.</p>
+  </div>
+  <div class="device" id="enigma">
+    <div class="enigma-scroll" tabindex="0" role="group" aria-label="에니그마 배선 그림"><div id="enigma-diagram"></div></div>
+    <div class="enigma-controls">
+      <div>
+        <h3>로터 창</h3>
+        <div id="enigma-windows" class="windows"></div>
+        <label class="check"><input type="checkbox" id="enigma-plug" checked> 플러그보드 열 쌍 꽂기</label>
+      </div>
+      <div>
+        <h3>자판과 램프</h3>
+        <div id="enigma-keys" class="keys"></div>
+      </div>
+      <div class="telegram">
+        <dl>
+          <dt>누른 글자</dt><dd id="enigma-in" class="letters"></dd>
+          <dt>켜진 램프</dt><dd id="enigma-out" class="letters"></dd>
+        </dl>
+        <div class="buttons">
+          <button type="button" id="enigma-swap">나온 글자를 다시 넣기</button>
+          <button type="button" id="enigma-reset">지우고 처음 위치로</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="prose">
+    <p>여기서 봄베가 이용하는 성질이 두 가지 나옵니다.</p>
+    <ul>
+      <li><b>되돌릴 수 있습니다.</b> 같은 위치에서 A가 K가 되면 K는 A가 됩니다. 나온 글자를 처음 위치에서 다시 넣으면 원래 글자가 나옵니다.</li>
+      <li><b>자기 자신으로는 바뀌지 않습니다.</b> 반사판이 전류를 반드시 다른 길로 돌려보내기 때문입니다.</li>
+    </ul>
+    <p>열쇠의 수는 막막합니다. 로터 다섯 개에서 세 개를 골라 끼우는 순서가 60가지, 로터 위치가 26³ = 17,576가지입니다. 플러그보드에 열 쌍을 꽂는 방법은 150,738,274,937,250가지입니다. 봄베의 핵심은 이 가장 큰 수를 하나씩 세지 않고 한꺼번에 걸러 내는 데 있습니다.</p>
+  </div>
+</section>
+
+<section id="crib-section">
+  <div class="prose">
+    <h2>크립: 짐작한 평문을 대어 보기</h2>
+    <p>봄베에는 실마리가 필요합니다. 전문에 들어 있을 법한 말, 곧 <dfn>크립</dfn>입니다. 이 페이지의 예제는 일기예보 전문이고, 크립은 WETTERVORHERSAGE(일기예보)입니다.</p>
+    <p>에니그마는 글자를 자기 자신으로 바꾸지 않으므로, 크립을 암호문 밑에서 밀다가 같은 글자가 위아래로 만나면 그 자리는 버립니다.</p>
+  </div>
+  <div class="device">
+    <div id="crib-tape" class="tape" tabindex="0" role="group" aria-label="암호문과 크립"></div>
+    <div class="crib-controls">
+      <label for="crib-offset">크립의 자리</label>
+      <input type="range" id="crib-offset" min="0" value="0">
+      <div id="crib-map" class="crib-map" aria-hidden="true"></div>
+      <p id="crib-verdict" class="verdict" aria-live="polite"></p>
+      <div class="buttons"><button type="button" id="crib-true">실제 자리로 옮기기</button><span id="crib-count"></span></div>
+    </div>
+  </div>
+</section>
+
+<section id="menu-section">
+  <div class="prose">
+    <h2>메뉴: 글자 사이의 관계를 그래프로</h2>
+    <p>자리를 정하면 크립의 글자마다 평문과 암호문 한 쌍이 생깁니다. 글자를 점으로, 쌍을 선으로 그린 것이 <dfn>메뉴</dfn>입니다. 선에 적힌 수는 크립에서 몇 번째 글자인지를 나타냅니다. 로터가 그만큼 더 돌아가 있다는 뜻입니다.</p>
+    <p>플러그보드에서 어떤 글자와 이어진 글자를 그 글자의 <dfn>짝</dfn>이라 하겠습니다. 플러그가 꽂히지 않은 글자는 자기 자신이 짝입니다. 선 하나는 두 글자의 짝 사이에 성립해야 하는 관계 하나입니다.</p>
+  </div>
+  <div class="device menu-device">
+    <div id="menu-picker" class="picker" role="group" aria-label="메뉴 고르기"></div>
+    <div id="menu-graph"></div>
+    <div class="menu-side">
+      <p id="menu-facts"></p>
+      <p id="menu-says" class="verdict" aria-live="polite"></p>
+      <div id="menu-links" class="links" role="group" aria-label="메뉴의 선"></div>
+      <p class="hint"><i class="swatch loop"></i>루프에 드는 선 <i class="swatch"></i>나머지 선 <i class="swatch test"></i>시험 글자</p>
+    </div>
+  </div>
+  <div class="prose">
+    <p>선을 따라 한 바퀴 돌아 출발한 글자로 오는 길이 <dfn>루프</dfn>입니다. 짝을 잘못 짚고 루프를 돌면 대개 처음과 다른 짝이 되어 돌아옵니다. 우연히 맞아떨어질 확률은 26분의 1 정도이므로, 루프가 많은 메뉴일수록 틀린 위치를 잘 걸러 냅니다.</p>
+  </div>
+</section>
+
+<section id="spread-section">
+  <div class="prose">
+    <h2>전류: 추론을 전선으로 바꾸기</h2>
+    <p>봄베는 글자마다 26가닥 케이블을 하나씩 둡니다. E 케이블의 a선에 전류가 흐른다는 것은 “E의 짝은 A”라는 가설을 따라가고 있다는 뜻입니다. 26글자에 26선씩, 모두 676선입니다.</p>
+    <p>추론은 두 가지 연결이 맡습니다.</p>
+    <ul>
+      <li><b>스크램블러.</b> 플러그보드를 뺀 에니그마 한 벌입니다. 메뉴의 선마다 하나씩 두어 두 글자의 케이블을 잇습니다.</li>
+      <li><b>대각선 보드.</b> A의 짝이 Q이면 Q의 짝은 A입니다. 웰치먼은 이 당연한 사실을 전선으로 만들어 두 선을 늘 이어 두었습니다.</li>
+    </ul>
+    <p>시험 글자의 선 하나에 전류를 넣으면, 그 가설에서 따라 나오는 모든 결론으로 전류가 번집니다.</p>
+  </div>
+  <div class="device spread-device">
+    <div class="board"><canvas id="spread-grid" role="img" aria-label="전선 676가닥의 상태. 자세한 내용은 옆의 글에 나옵니다."></canvas>
+      <p id="spread-cell" class="cell-note">칸을 가리키면 어떤 가설인지 보여 줍니다.</p></div>
+    <div class="spread-side">
+      <div class="picker" role="group" aria-label="로터 위치">
+        <label><input type="radio" name="spread-place" value="wrong" checked><span id="spread-wrong"></span></label>
+        <label><input type="radio" name="spread-place" value="right"><span id="spread-right"></span></label>
+      </div>
+      <div class="row">
+        <label>가설: <span id="spread-test"></span> <select id="spread-wire"></select></label>
+        <label class="check"><input type="checkbox" id="spread-diagonal" checked> 대각선 보드</label>
+      </div>
+      <div class="buttons">
+        <button type="button" id="spread-step" class="primary">한 걸음</button>
+        <button type="button" id="spread-finish">끝까지</button>
+        <button type="button" id="spread-restart">처음부터</button>
+      </div>
+      <p id="spread-count" class="count"></p>
+      <ul id="spread-log" class="log"></ul>
+      <p id="spread-verdict" class="verdict" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="prose">
+    <p>틀린 위치에서는 전류가 돌고 돌아 시험 글자의 26선을 모두 켭니다. 가설 하나에 모순이 나온 데서 그치지 않습니다. 켜진 선은 모두 서로 이어져 있으니, 어느 선에서 시작했더라도 같은 결과가 나왔을 것입니다. 한 번의 시험으로 26가지 가설이 함께 무너집니다.</p>
+    <p>맞는 위치에서는 진짜 짝을 나타내는 선이 틀린 가설들과 이어지지 않습니다. 그래서 그 선만 꺼진 채 남습니다. 운 좋게 처음부터 맞는 가설에 전류를 넣었다면 거꾸로 그 선 하나만 켜집니다. ‘맞는 위치’를 고르고 가설을 V로 바꾸어 확인해 보세요.</p>
+    <h3>대각선 보드가 바꾼 것</h3>
+    <p>대각선 보드를 끄고 두 위치를 비교하면 차이가 보입니다. 전류가 번질 길이 줄어 틀린 위치도 걸러 내지 못합니다. 아래는 글자 12개짜리 무작위 메뉴를 경우마다 400번 돌려 센, 로터 순서 하나당 거짓 정지의 평균입니다.</p>
+  </div>
+  <figure class="stats">
+    <p class="legend"><span class="with">대각선 보드 있음</span><span class="without">대각선 보드 없음</span></p>
+    <div id="stats-chart"></div>
+    <p id="stats-tip" class="hint" aria-live="polite">가로축은 로그 눈금입니다. 한 로터 순서의 위치는 모두 17,576개입니다.</p>
+    <details><summary>표로 보기</summary>
+      <table><thead><tr><th scope="col">루프</th><th scope="col">있음</th><th scope="col">없음</th></tr></thead><tbody id="stats-table"></tbody></table>
+    </details>
+  </figure>
+</section>
+
+<section id="run-section">
+  <div class="prose">
+    <h2>구동: 17,576개의 위치를 차례로</h2>
+    <p>이제 위치를 하나씩 넘기면서 같은 시험을 되풀이합니다. 드럼 세 개가 세로로 한 벌이고, 메뉴의 선마다 한 벌씩 있습니다. 맨 위 드럼이 가장 빠르고, 한 바퀴 돌 때마다 가운데 드럼이 한 칸 갑니다. 아래 드럼은 벌마다 크립의 순서만큼 앞서 있습니다.</p>
+    <p>드럼에 적힌 글자는 에니그마 창에 보이는 글자가 아니라 로터 배선이 돌아간 양입니다. 봄베는 로터 바깥의 링이 어떻게 끼워졌는지는 알려 주지 않습니다.</p>
+  </div>
+  <div class="device run-device">
+    <div id="run-picker" class="picker" role="group" aria-label="메뉴 고르기"></div>
+    <div class="board drums"><canvas id="run-drums" role="img" aria-label="메뉴의 선마다 세 개씩 놓인 드럼"></canvas>
+      <div class="lamp-row"><span>시험 글자</span><div id="run-lamps" class="lamps" aria-hidden="true"></div></div>
+      <div class="run-track" id="run-track"><div id="run-bar"></div></div>
+      <div class="run-read"><output id="run-position" class="letters">AAA</output><span id="run-count"></span></div>
+    </div>
+    <div class="run-controls">
+      <div class="buttons"><button type="button" id="run-start" class="primary">돌리기</button><button type="button" id="run-skip">다음 정지까지 건너뛰기</button></div>
+      <div class="picker" role="group" aria-label="속도">
+        <label><input type="radio" name="run-speed" value="28.2"><span>실제 봄베 (초당 28위치)</span></label>
+        <label><input type="radio" name="run-speed" value="800" checked><span>빠르게 (초당 800위치)</span></label>
+      </div>
+      <p id="run-message" class="verdict" aria-live="polite"></p>
+    </div>
+    <ol id="run-stops" class="stops"></ol>
+  </div>
+  <div class="prose">
+    <h3>멈춘 뒤: 체킹</h3>
+    <p>봄베가 멈췄다고 답을 찾은 것은 아닙니다. 모순이 우연히 드러나지 않은 거짓 정지도 있습니다. 그래서 멈출 때마다 후보로 나온 짝에서 출발해 나머지 짝을 구하고, 서로 어긋나는 곳이 없는지 확인했습니다. 이 일을 <dfn>체킹</dfn>이라 합니다. 위에서 정지마다 ‘체킹’을 눌러 보세요.</p>
+    <p>크립 하나로는 로터 순서도 알 수 없으므로, 실제로는 모든 순서를 돌려야 했습니다. 여러 대의 봄베가 순서를 나누어 맡았습니다. 아래에서는 이 브라우저가 120가지(로터 순서 60 × 반사판 2)를 모두 돌립니다.</p>
+  </div>
+  <div class="device">
+    <div class="buttons"><button type="button" id="all-start" class="primary">120가지 모두 돌리기</button><span id="all-status" aria-live="polite"></span></div>
+    <div id="all-orders" class="orders board" aria-hidden="true"></div>
+    <p class="hint">칸 하나가 로터 순서 하나이고, 숫자는 정지 횟수입니다. 흰 테두리는 체킹을 통과한 순서입니다.</p>
+    <div id="all-result" class="all-result"></div>
+  </div>
+  <div class="prose">
+    <p>메뉴를 바꾸어 다시 돌리면 정지 횟수가 크게 달라집니다. 전시의 조작자에게는 로터 순서 하나에 정지 네 번쯤이 한 사람이 감당할 한도였습니다.</p>
+  </div>
+</section>
+
+<section id="machines-section">
+  <div class="prose">
+    <h2>같은 원리로 만드는 세 대의 기계</h2>
+    <p>Project Christopher는 봄베를 세 가지 방식으로 다시 만드는 프로젝트입니다. 기계, 전기기계, 전자의 순서로 놓고 같은 메뉴를 걸면 셋 모두 같은 위치에서 멈춰야 합니다. 다른 것은 연결을 만드는 방법과 속도입니다.</p>
+  </div>
+  <div class="machines">
+    <article>
+      <h3>기어식</h3>
+      <p>드럼이 실제로 돕니다. 로터의 배선은 지름 96 mm 회로 기판에 들어 있고, 금색 패드 104개가 스프링 접점을 스치며 연결을 바꿉니다. 자리올림은 한 이빨 기어가 합니다.</p>
+      <p class="state">입체 설계와 드럼 기판까지 끝났고, 나머지 기판의 배선과 시제품 제작이 남았습니다.</p>
+    </article>
+    <article>
+      <h3>릴레이식</h3>
+      <p>도는 부품이 없습니다. 로터가 p칸 돈 것과 선을 p칸 밀어 연결한 것은 같으므로, 1·2·4·8·16칸을 미는 릴레이를 조합해 위치를 만듭니다. 미 육군이 전화 교환기용 릴레이로 만든 봄베가 선례입니다.</p>
+      <p class="state">회로 설계와 부품 배치까지 끝났고, 기판 배선과 시제품 제작이 남았습니다.</p>
+    </article>
+    <article>
+      <h3>FPGA</h3>
+      <p>676선이 676비트 레지스터가 됩니다. 클럭마다 켜진 비트에서 이어진 비트로 한꺼번에 번지고, 더 바뀌지 않으면 판정합니다.</p>
+      <p class="state">시뮬레이션 검증과 FPGA용 배치·배선까지 끝났고, 실제 보드 시험이 남았습니다.</p>
+    </article>
+  </div>
+  <div class="gallery">
+    <figure class="drum"><img src="../report/figures/generated/drum_I_top.png" alt="로터 I의 드럼 기판. 검은 원판에 금색 패드 104개가 네 겹의 원으로 놓여 있다." width="872" height="872" loading="lazy"><figcaption>기어식 봄베의 로터 I 드럼 기판. 26개씩 네 줄의 패드가 들어오는 길과 나가는 길을 따로 잇습니다.</figcaption></figure>
+    <figure class="cad"><img src="../report/figures/generated/cad_iso.png" alt="기어식 봄베의 입체 설계 모델. 붉은 드럼이 세 줄, 여섯 열로 놓여 있다." width="1800" height="1000" loading="lazy"><figcaption>기어식 봄베의 입체 설계. 폭 1.88 m에 스크램블러 열두 자리를 두고 여섯 벌을 먼저 채웁니다.</figcaption></figure>
+  </div>
+  <div class="prose">
+    <h3>한 로터 순서를 누가 먼저 끝낼까</h3>
+    <p>17,576개의 위치를 훑는 경주입니다. 새로 만드는 세 기계의 속도는 설계값이며 아직 실물로 잰 값이 아닙니다.</p>
+  </div>
+  <div class="device">
+    <div class="buttons"><button type="button" id="race-start" class="primary">출발</button><output id="race-clock" class="letters">0.0초</output></div>
+    <div class="race">
+      <div id="race-british"><b>영국 봄베 (1940년대)</b><span class="race-time">10.4분</span><div class="race-bar"><div class="race-fill"></div></div><span class="race-count">0</span></div>
+      <div id="race-gear"><b>기어식</b><span class="race-time">13.0분</span><div class="race-bar"><div class="race-fill"></div></div><span class="race-count">0</span></div>
+      <div id="race-relay"><b>릴레이식</b><span class="race-time">18.5분</span><div class="race-bar"><div class="race-fill"></div></div><span class="race-count">0</span></div>
+      <div id="race-fpga"><b>FPGA</b><span class="race-time">5.3 ms</span><div class="race-bar"><div class="race-fill"></div></div><span class="race-count">0</span></div>
+      <div id="race-browser"><b>지금 이 브라우저</b><span class="race-time">실측</span><div class="race-bar"><div class="race-fill"></div></div><span class="race-count">0</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="more-section">
+  <div class="prose">
+    <h2>더 읽을거리</h2>
+    <ul class="downloads">
+      <li><a href="https://github.com/Isaac-Kwon/christopher/releases/download/report-latest/christopher-guide.pdf">입문 해설서 (PDF)</a><span>에니그마의 수학부터 세 기계의 회로까지, 처음 보는 사람을 위한 설명</span></li>
+      <li><a href="https://github.com/Isaac-Kwon/christopher/releases/download/report-latest/christopher-report.pdf">보고서 (PDF)</a><span>역사, 설계, 검증 결과와 참고문헌 전체</span></li>
+      <li><a href="https://github.com/Isaac-Kwon/christopher">GitHub 저장소</a><span>봄베 모델, 회로도, 기판, 이 페이지의 원본</span></li>
+    </ul>
+    <h3>이 페이지의 출처</h3>
+    <ul class="sources">
+      <li>봄베의 구조, 드럼의 색, 운용 기준: <a href="https://codesandciphers.org.uk/documents/bmbrpt/bmbpg002.htm">US 6812 Division Bombe Report, 1944</a></li>
+      <li>속도와 재현기: <a href="https://www.tnmoc.org/bh-11-bombe-speed">John Jackson, Bombe History 11</a></li>
+      <li>원리와 대각선 보드: <a href="http://www.rutherfordjournal.org/article030108.html">Frank Carter, The Turing Bombe</a>, <a href="http://www.ellsbury.com/bombe1.htm">Graham Ellsbury, The Turing Bombe</a></li>
+      <li>릴레이 봄베: <a href="https://ecp.ep.liu.se/index.php/histocrypt/article/download/167/123">Dermot Turing, The American Army Bombe</a></li>
+      <li>거짓 정지의 수와 세 기계의 속도: 이 프로젝트의 계산과 설계값 (보고서 6장, 7장)</li>
+    </ul>
+    <p class="small">예제 전문은 이 프로젝트가 만든 것입니다. 크립 구간 안에서 가운데 로터가 넘어가지 않는 경우만 다룹니다.</p>
+  </div>
+</section>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
